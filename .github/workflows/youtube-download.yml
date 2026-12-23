@@ -43,12 +43,21 @@ jobs:
             printf '%s' "$YOUTUBE_COOKIES" > cookies.txt
             COOKIE_ARGS="--cookies cookies.txt"
           fi
-          python3 -m yt_dlp --no-playlist \
-            -f "bv*+ba/b" --merge-output-format mp4 \
-            $COOKIE_ARGS \
-            -o "downloads/%(title).100B [%(id)s].%(ext)s" \
-            "$VIDEO_URL"
+          set +e
+          for client in tv_embedded android_vr web_safari mweb ios default; do
+            echo "=== trying player_client=$client ==="
+            CLIENT_ARGS=()
+            if [ "$client" != "default" ]; then
+              CLIENT_ARGS=(--extractor-args "youtube:player_client=$client")
+            fi
+            python3 -m yt_dlp --no-playlist --js-runtimes node \
+              -f "bv*+ba/b" --merge-output-format mp4 \
+              $COOKIE_ARGS "${CLIENT_ARGS[@]}" \
+              -o "downloads/%(title).100B [%(id)s].%(ext)s" \
+              "$VIDEO_URL" && break
+          done
           ls -lh downloads/
+          test -n "$(ls downloads/*.mp4 downloads/*.webm 2>/dev/null)"
 
       - name: Upload video artifact
         uses: actions/upload-artifact@v4
