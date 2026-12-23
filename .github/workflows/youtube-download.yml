@@ -1,0 +1,59 @@
+# 用法：
+# 1. 在自己 GitHub 仓库中新建文件 .github/workflows/youtube-download.yml，粘贴本文件内容
+# 2. 进入 Actions -> YouTube Download -> Run workflow，填入视频 URL 后运行
+# 3. 运行结束后，在该次 Actions 页面底部下载 youtube-video 产物（ZIP），解压即 MP4
+# 4. 若报 "Sign in to confirm you're not a bot"：
+#    在 Settings -> Secrets and variables -> Actions 新增 secret YOUTUBE_COOKIES，
+#    内容为浏览器导出的 Netscape 格式 cookies.txt 全文，然后重跑
+
+name: YouTube Download
+
+on:
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: "YouTube video URL"
+        required: true
+        default: "https://www.youtube.com/watch?v=FRPzos4159I"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Install yt-dlp and ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          python3 -m pip install -q -U yt-dlp
+
+      - name: Download video
+        env:
+          VIDEO_URL: ${{ inputs.video_url }}
+          YOUTUBE_COOKIES: ${{ secrets.YOUTUBE_COOKIES }}
+        shell: bash
+        run: |
+          mkdir -p downloads
+          COOKIE_ARGS=""
+          if [ -n "$YOUTUBE_COOKIES" ]; then
+            printf '%s' "$YOUTUBE_COOKIES" > cookies.txt
+            COOKIE_ARGS="--cookies cookies.txt"
+          fi
+          python3 -m yt_dlp --no-playlist \
+            -f "bv*+ba/b" --merge-output-format mp4 \
+            $COOKIE_ARGS \
+            -o "downloads/%(title).100B [%(id)s].%(ext)s" \
+            "$VIDEO_URL"
+          ls -lh downloads/
+
+      - name: Upload video artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtube-video
+          path: downloads/
+          if-no-files-found: error
+          retention-days: 7
