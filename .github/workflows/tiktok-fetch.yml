@@ -23,6 +23,7 @@ jobs:
           URL=$(tr -d "[:space:]" < fetch-url.txt)
           echo "Fetching $URL"
           mkdir -p media
+          python3 -m yt_dlp --dump-single-json --skip-download "$URL" > media/tiktok_meta.json
           python3 -m yt_dlp --no-playlist -f "bv*+ba/b" --merge-output-format mp4 \
             -o "media/tiktok_%(id)s.%(ext)s" "$URL"
           ls -lh media/
